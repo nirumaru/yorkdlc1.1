@@ -1,9 +1,6 @@
 package com.example.yorkdlc.data.repository
 
-import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import at.favre.lib.crypto.bcrypt.BCrypt
 import com.example.yorkdlc.data.db.dao.UserDao
 import com.example.yorkdlc.data.db.entity.User
@@ -14,18 +11,8 @@ sealed class AuthResult {
 
 class AuthRepository(
     private val userDao: UserDao,
-    private val context: Context
+    private val prefs: SharedPreferences
 ) {
-    private val prefs: SharedPreferences by lazy {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            context, "auth_prefs", masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    }
 
     val currentUserId: Long get() = prefs.getLong("userId", -1L)
 

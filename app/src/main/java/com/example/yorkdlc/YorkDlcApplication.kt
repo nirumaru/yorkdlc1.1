@@ -5,6 +5,8 @@ import android.content.Context
 import com.example.yorkdlc.data.db.AppDatabase
 import com.example.yorkdlc.data.db.entity.MenuItem
 import com.example.yorkdlc.data.db.entity.Restaurant
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import com.example.yorkdlc.data.repository.AuthRepository
 import com.example.yorkdlc.data.repository.MealRepository
 import com.example.yorkdlc.data.repository.RestaurantRepository
@@ -16,7 +18,17 @@ import kotlinx.coroutines.launch
 /** Manual dependency container — no DI framework needed. */
 class AppContainer(context: Context) {
     val db: AppDatabase by lazy { AppDatabase.create(context) }
-    val authRepo: AuthRepository by lazy { AuthRepository(db.userDao(), context) }
+    val authRepo: AuthRepository by lazy {
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        val prefs = EncryptedSharedPreferences.create(
+            context, "auth_prefs", masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        AuthRepository(db.userDao(), prefs)
+    }
     val restaurantRepo: RestaurantRepository by lazy {
         RestaurantRepository(db.restaurantDao(), db.menuItemDao(), db.mealItemDao())
     }

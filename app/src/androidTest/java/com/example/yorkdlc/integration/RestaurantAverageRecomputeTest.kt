@@ -33,7 +33,6 @@ class RestaurantAverageRecomputeTest {
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         mealRepo = MealRepository(db.mealDao(), db.mealItemDao())
         restaurantRepo = RestaurantRepository(db.restaurantDao(), db.menuItemDao(), db.mealItemDao())
-
         userId = db.userDao().insert(User(username = "user", passwordHash = "h", displayName = "User"))
         db.restaurantDao().insertAll(Restaurant(id = restaurantId, name = "Grill", cuisine = "BBQ", address = "2 St"))
         db.menuItemDao().insertAll(MenuItem(id = menuItemId, restaurantId = restaurantId, name = "Ribs", description = "", price = 12.0))
@@ -44,32 +43,27 @@ class RestaurantAverageRecomputeTest {
 
     @Test
     fun averageIsZeroBeforeAnyMeal() = runTest {
-        val avg = restaurantRepo.getFlavourAverage(restaurantId, userId)
-        assertEquals(0.0, avg, 0.001)
+        assertEquals(0.0, restaurantRepo.getFlavourAverage(restaurantId, userId), 0.001)
     }
 
     @Test
     fun averageReflectsFirstMeal() = runTest {
-        mealRepo.recordMeal(userId = userId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 4))
-        val avg = restaurantRepo.getFlavourAverage(restaurantId, userId)
-        assertEquals(4.0, avg, 0.001)
+        mealRepo.recordMeal(userId, restaurantId, "", listOf(Triple(menuItemId, 4, 3)))
+        assertEquals(4.0, restaurantRepo.getFlavourAverage(restaurantId, userId), 0.001)
     }
 
     @Test
     fun averageUpdatesAfterSecondMeal() = runTest {
-        mealRepo.recordMeal(userId = userId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 4))
-        mealRepo.recordMeal(userId = userId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 2))
-        val avg = restaurantRepo.getFlavourAverage(restaurantId, userId)
-        assertEquals(3.0, avg, 0.001)
+        mealRepo.recordMeal(userId, restaurantId, "", listOf(Triple(menuItemId, 4, 3)))
+        mealRepo.recordMeal(userId, restaurantId, "", listOf(Triple(menuItemId, 2, 3)))
+        assertEquals(3.0, restaurantRepo.getFlavourAverage(restaurantId, userId), 0.001)
     }
 
     @Test
-    fun averageIsNotAffectedByOtherUsersScores() = runTest {
-        val otherUserId = db.userDao().insert(User(username = "other", passwordHash = "h", displayName = "Other"))
-        mealRepo.recordMeal(userId = userId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 5))
-        mealRepo.recordMeal(userId = otherUserId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 1))
-
-        val avg = restaurantRepo.getFlavourAverage(restaurantId, userId)
-        assertEquals(5.0, avg, 0.001)
+    fun averageIsNotAffectedByOtherUsers() = runTest {
+        val otherId = db.userDao().insert(User(username = "other", passwordHash = "h", displayName = "Other"))
+        mealRepo.recordMeal(userId, restaurantId, "", listOf(Triple(menuItemId, 5, 5)))
+        mealRepo.recordMeal(otherId, restaurantId, "", listOf(Triple(menuItemId, 1, 1)))
+        assertEquals(5.0, restaurantRepo.getFlavourAverage(restaurantId, userId), 0.001)
     }
 }

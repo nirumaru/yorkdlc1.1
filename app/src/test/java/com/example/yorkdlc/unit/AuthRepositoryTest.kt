@@ -28,7 +28,8 @@ class AuthRepositoryTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repo = AuthRepository(db.userDao(), context)
+        val prefs = context.getSharedPreferences("auth_prefs_test", Context.MODE_PRIVATE)
+        repo = AuthRepository(db.userDao(), prefs)
     }
 
     @After

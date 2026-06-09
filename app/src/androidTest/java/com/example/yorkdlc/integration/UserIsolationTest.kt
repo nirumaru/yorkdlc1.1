@@ -32,7 +32,6 @@ class UserIsolationTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         repo = MealRepository(db.mealDao(), db.mealItemDao())
-
         userAId = db.userDao().insert(User(username = "userA", passwordHash = "h", displayName = "A"))
         userBId = db.userDao().insert(User(username = "userB", passwordHash = "h", displayName = "B"))
         db.restaurantDao().insertAll(Restaurant(id = restaurantId, name = "Bistro", cuisine = "French", address = "1 St"))
@@ -44,34 +43,24 @@ class UserIsolationTest {
 
     @Test
     fun userAMealsNotVisibleToUserB() = runTest {
-        repo.recordMeal(userId = userAId, restaurantId = restaurantId, notes = "A's meal", items = listOf(menuItemId to 4))
-
-        val mealsB = repo.getMealsForUser(userBId).first()
-        assertTrue("User B should see no meals", mealsB.isEmpty())
+        repo.recordMeal(userAId, restaurantId, "A's meal", listOf(Triple(menuItemId, 4, 3)))
+        assertTrue(repo.getMealsForUser(userBId).first().isEmpty())
     }
 
     @Test
     fun eachUserSeesOnlyTheirOwnMeals() = runTest {
-        repo.recordMeal(userId = userAId, restaurantId = restaurantId, notes = "A1", items = listOf(menuItemId to 5))
-        repo.recordMeal(userId = userAId, restaurantId = restaurantId, notes = "A2", items = listOf(menuItemId to 3))
-        repo.recordMeal(userId = userBId, restaurantId = restaurantId, notes = "B1", items = listOf(menuItemId to 2))
-
-        val mealsA = repo.getMealsForUser(userAId).first()
-        val mealsB = repo.getMealsForUser(userBId).first()
-
-        assertEquals(2, mealsA.size)
-        assertEquals(1, mealsB.size)
+        repo.recordMeal(userAId, restaurantId, "A1", listOf(Triple(menuItemId, 5, 4)))
+        repo.recordMeal(userAId, restaurantId, "A2", listOf(Triple(menuItemId, 3, 3)))
+        repo.recordMeal(userBId, restaurantId, "B1", listOf(Triple(menuItemId, 2, 2)))
+        assertEquals(2, repo.getMealsForUser(userAId).first().size)
+        assertEquals(1, repo.getMealsForUser(userBId).first().size)
     }
 
     @Test
     fun flavourAverageIsComputedPerUser() = runTest {
-        repo.recordMeal(userId = userAId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 5))
-        repo.recordMeal(userId = userBId, restaurantId = restaurantId, notes = "", items = listOf(menuItemId to 1))
-
-        val avgA = db.mealItemDao().avgFlavourScore(restaurantId, userAId) ?: 0.0
-        val avgB = db.mealItemDao().avgFlavourScore(restaurantId, userBId) ?: 0.0
-
-        assertEquals(5.0, avgA, 0.001)
-        assertEquals(1.0, avgB, 0.001)
+        repo.recordMeal(userAId, restaurantId, "", listOf(Triple(menuItemId, 5, 5)))
+        repo.recordMeal(userBId, restaurantId, "", listOf(Triple(menuItemId, 1, 1)))
+        assertEquals(5.0, db.mealItemDao().avgFlavourScore(restaurantId, userAId) ?: 0.0, 0.001)
+        assertEquals(1.0, db.mealItemDao().avgFlavourScore(restaurantId, userBId) ?: 0.0, 0.001)
     }
 }
